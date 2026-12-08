@@ -398,3 +398,6 @@ body {
 .standards__title { font-size: 1.6rem; line-height: 1.25; margin: 0 0 1.4rem; }
 .standards__heading { font-size: 1.15rem; line-height: 1.3; margin: 2rem 0 0.7rem; }
 .standards p { font-size: 1rem; line-height: 1.65; margin: 0 0 1rem; color: var(--text-dim); }
+.standards a { color: var(--accent); }
+/* The link onward to the Foundation's own page, set off from the prose above it by one rule. */
+.standards__onward { margin-top: 2rem; padding-top: 1.2rem; border-top: 1px solid var(--border); }

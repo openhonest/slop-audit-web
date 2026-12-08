@@ -234,11 +234,10 @@ Donors
 # load_copy collapses every newline in a section to a single space: two paragraphs in one
 # section render as one run-on paragraph.
 #
-# THE THIRD HEADING HE SENT HAS NO TEXT UNDER IT YET. His heading is kept below, word for word,
-# as `standards.42001.position.title`. The page does not render it, because a heading with
-# nothing under it reads as an answer the Foundation has not given, and nobody here can write
-# the Foundation's position for it. Add a `standards.42001.position` section holding that
-# position and the heading appears with it.
+# THE LAST LINE HE SENT WAS A LINK, NOT A HEADING. It read "The Foundation's position on
+# ISO/IEC 42001" and it points at openhonest.org/iso-42001.html, where the Foundation states
+# that position itself. This page links to it rather than restating it: a second copy of a
+# position drifts from the first, and this site does not own the Foundation's words.
 
 ## standards.title
 The Slop Audit and the ISO standards
@@ -267,8 +266,8 @@ ISO/IEC 42001
 ## standards.42001.body
 ISO/IEC 42001 is the management-system standard for organizations that build or use AI. It asks an organization to show how it governs AI work, not what the resulting code looks like. The Slop Audit measures the code. The two standards answer different questions. An organization that is pursuing 42001 certification can use the audit as evidence for the parts that concern software quality.
 
-## standards.42001.position.title
-The Foundation's position on ISO/IEC 42001
+## standards.42001.position
+[The Foundation's position on ISO/IEC 42001](https://openhonest.org/iso-42001.html)
 
 ## standards.footer
 ISO standards

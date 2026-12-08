@@ -32,6 +32,7 @@ RENDERED = [
     ("standards.5055.suite", "runs the repository's own test suite"),
     ("standards.42001.title", "ISO/IEC 42001"),
     ("standards.42001.body", "The two standards answer different questions."),
+    ("standards.42001.position", "The Foundation's position on ISO/IEC 42001"),
     ("standards.footer", "ISO standards"),
 ]
 
@@ -87,30 +88,31 @@ def test_the_roadmap_names_the_three_it_will_cover_and_the_one_it_will_not():
 # --- The section Adam left empty -------------------------------------------------------------
 
 
-def test_his_heading_for_the_foundations_position_is_kept_word_for_word():
-    """He sent the heading with nothing under it. Keeping the heading in copy.md is how the page
-    remembers that a section is owed; throwing it away would lose the only record."""
-    assert load_copy()["standards.42001.position.title"] == (
-        "The Foundation's position on ISO/IEC 42001")
+def test_the_foundations_position_is_a_link_out_and_not_a_restatement():
+    """The last line Adam sent was a link, which this page first read as a heading with nothing
+    under it. The Foundation states its position on its own site. This page points at it, and
+    holds no copy of it: a second copy drifts from the first, and the words are not ours."""
+    rendered = load_copy()["standards.42001.position"]
+    assert 'href="https://openhonest.org/iso-42001.html"' in rendered
+    assert "The Foundation's position on ISO/IEC 42001" in rendered
 
 
-def test_the_position_itself_is_absent_rather_than_invented():
-    """The day this fails, somebody wrote the Foundation's position, and the page renders it."""
-    assert "standards.42001.position" not in load_copy()
+def test_the_link_out_opens_a_new_tab_and_leaves_the_reader_their_page():
+    """openhonest.org is another site, so it takes the same treatment as the donation link."""
+    assert 'target="_blank" rel="noopener"' in load_copy()["standards.42001.position"]
 
 
 # --- The rendered page ------------------------------------------------------------------------
 
 
-def test_the_page_renders_every_paragraph_and_omits_the_heading_with_nothing_under_it():
+def test_the_page_renders_every_section_adam_sent():
     client = TestClient(app)
     response = client.get("/standards")
     assert response.status_code == 200
     body = response.text
     for key, phrase in RENDERED:
         assert phrase in body, f"{key} did not reach the page"
-    # The empty section's heading must not be on the page while its body does not exist.
-    assert "The Foundation's position on ISO/IEC 42001" not in body
+    assert 'href="https://openhonest.org/iso-42001.html"' in body
 
 
 def test_the_footer_links_the_standards_page_from_every_page():
