@@ -13,10 +13,12 @@ from __future__ import annotations
 import json
 import logging
 import shutil
+import sqlite3
 import subprocess
 import time
 import urllib.error
 import urllib.request
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +33,72 @@ logger = logging.getLogger("slop_audit.services")
 
 class AuditError(Exception):
     """A user-facing failure: bad repo, clone failed, or timeout."""
+
+
+# --- The donation-notice experiment's counters -------------------------------------------------
+#
+# WHAT IS STORED, EXHAUSTIVELY. One integer per (UTC day, arm, event). No address, no user agent,
+# no repository name, no identifier of any kind, and no row that describes one person's visit.
+# The table cannot answer who did anything, because nothing in it is about anybody.
+#
+# WHY SQLITE ON A DISK AND NOT MEMORY. The test runs for four weeks and the web service restarts
+# whenever it deploys, so counters held in a process are counters thrown away. WHY NOT A LOG
+# SCRAPE: Render keeps logs for days, not weeks, so a four-week total read from logs would be a
+# total of whatever survived.
+#
+# ABSENCE IS A STATE, NOT A DEFAULT. config["counts_db"] is None when no database is configured,
+# and then the experiment is not running at all: no arm is assigned, no notice is rendered, and
+# nothing is counted. That is the condition the app ships in today, so a deploy that forgets the
+# disk shows every visitor the page they get now rather than half an experiment.
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS counts (
+  day     TEXT    NOT NULL,
+  arm     TEXT    NOT NULL,
+  event   TEXT    NOT NULL,
+  n       INTEGER NOT NULL,
+  PRIMARY KEY (day, arm, event)
+) WITHOUT ROWID;
+"""
+
+
+def _connect(db_path: str) -> sqlite3.Connection:
+    Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(db_path, timeout=5.0)
+    # Two uvicorn workers write the same file, so the write-ahead log is what keeps one from
+    # locking the other out for the length of a transaction.
+    connection.execute("PRAGMA journal_mode=WAL")
+    connection.executescript(_SCHEMA)
+    return connection
+
+
+def utc_day(now: datetime | None = None) -> str:
+    """The day a count belongs to. UTC, because the page is served to every timezone and a
+    local-midnight boundary would move a day's total depending on where the server is."""
+    moment = now if now is not None else datetime.now(UTC)
+    return moment.date().isoformat()
+
+
+def count_event(db_path: str, arm: str, event: str, day: str | None = None) -> None:
+    """Add one to a counter. Never raises: a results page must not fail because a counter did.
+    The caller has already checked that arm and event are known values."""
+    try:
+        with _connect(db_path) as connection:
+            connection.execute(
+                "INSERT INTO counts (day, arm, event, n) VALUES (?, ?, ?, 1) "
+                "ON CONFLICT(day, arm, event) DO UPDATE SET n = n + 1",
+                (day if day is not None else utc_day(), arm, event),
+            )
+    except sqlite3.Error:
+        return
+
+
+def read_counts(db_path: str) -> list[tuple[str, str, str, int]]:
+    """Every counter, as (day, arm, event, count). Raises on a database that cannot be read,
+    because a report of nothing would read as a measurement of zero."""
+    with _connect(db_path) as connection:
+        rows = connection.execute("SELECT day, arm, event, n FROM counts ORDER BY day").fetchall()
+    return [(str(d), str(a), str(e), int(n)) for d, a, e, n in rows]
 
 
 def check_repo_size(slug: str, config: AppConfig) -> None:

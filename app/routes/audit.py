@@ -22,10 +22,11 @@ from pathlib import Path
 
 from fastapi import APIRouter, Query, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.templating import Jinja2Templates
 
-from app.copy import COPY
+from app.copy import COPY, load_donors
+from app.logic import experiment
 from app.logic.audit_log import build_audit_event
 from app.logic.cache import cache_entry, cached_result
 from app.logic.guards import evaluate_rate_limit
@@ -38,7 +39,9 @@ from app.services import (
     analyze_source,
     check_repo_size,
     clone_repo,
+    count_event,
     log_audit_event,
+    read_counts,
 )
 
 router = APIRouter()
@@ -84,10 +87,11 @@ def _client_key(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-def _rate_limited(request: Request) -> bool:
-    """Record this hit and report whether the caller is over the limit."""
+def _over_limit(request: Request, store: dict) -> bool:
+    """Record this hit in the given store and report whether the caller is over the limit.
+    Audits and experiment beacons get separate stores, so reporting that a result was read
+    cannot spend the budget for running the next audit."""
     config = request.app.state.config
-    store = request.app.state.rate_state
     key = _client_key(request)
     decision = evaluate_rate_limit(
         store.get(key, []),
@@ -132,6 +136,58 @@ def _log_event(
         error=error,
     )
     log_audit_event(event, request.app.state.config)
+def _rate_limited(request: Request) -> bool:
+    return _over_limit(request, request.app.state.rate_state)
+
+
+# --- The donation-notice experiment ------------------------------------------------------------
+#
+# A VIEW IS COUNTED AT THE ORIGIN, A CLICK IS REPORTED BY THE PAGE. The donation link points
+# straight at the fiscal sponsor's own donation page, with no redirect of ours in the way, which
+# is a deliberate choice and it has a consequence: a direct link's click never reaches this
+# server, so no server-side count of it can exist. The page therefore tells us, with a one-field
+# POST to this origin carrying the arm and the word "click". There is no third party in it, no
+# cookie is set, no identifier is sent, and nothing about the reader is stored: the handler adds
+# one to an integer and keeps nothing else.
+#
+# THE CLIENT MAY NOT REPORT A VIEW. Views are counted here, where a request cannot be forged by
+# whoever is reading, so the denominator of the click-through rate is ours. The beacon accepts
+# only the three events a page can know about and this server cannot.
+_BEACON_EVENTS = ("click", "stayed", "repeat")
+
+
+def _arm_for(request: Request, slug: str) -> str | None:
+    """Which arm this repository's results page is in, or None when the experiment is not
+    running. Not running is the configured-off state, not a failure: see app/config.py."""
+    if request.app.state.config["counts_db"] is None:
+        return None
+    return experiment.assign_arm(slug)
+
+
+def _count(request: Request, arm: str | None, event: str) -> None:
+    db = request.app.state.config["counts_db"]
+    if db is None or arm is None:
+        return
+    count_event(db, arm, event)
+
+
+def _serving(request: Request, slug: str) -> str | None:
+    """The arm of the scorecard about to be served, with that view counted as it is served.
+
+    EVERY PATH THAT SERVES A SCORECARD CALLS THIS, AND THAT IS THE POINT. The arm and the view
+    were first attached to the clone-and-analyze path, which read as the same thing while
+    cloning was the only way a scorecard came to exist. The process-local result cache arrived
+    on 2026-12-08 and made a second way, so a repeat reader of a notice-arm repository was
+    served a page carrying no arm: no notice, no view counted, no dwell or click reportable,
+    and the reader in neither denominator. Nothing failed and nothing logged.
+
+    Serving the card is the event. Cloning the repository is one way of reaching it. Attaching
+    the measurement to the cause rather than to the event is what let a new cause bypass it, so
+    the measurement lives here and the four call sites hold no copy of this decision.
+    """
+    arm = _arm_for(request, slug)
+    _count(request, arm, "view")
+    return arm
 
 
 # A real, captured audit of our own repo, shown on the landing page so a first-
@@ -206,7 +262,10 @@ async def audit(request: Request, url: str = Query(...)):
         card = build_scorecard(ref["slug"], lang, results)
         _log_event(request, endpoint="audit", url=url, slug=ref["slug"], outcome="success",
                    cache_hit=True, duration_ms=_elapsed_ms(started_at), error=None)
-        return templates.TemplateResponse(request, "audit/_scorecard.html", {"card": card}, headers=_CACHE_1H)
+        arm = _serving(request, ref["slug"])
+        return templates.TemplateResponse(
+            request, "audit/_scorecard.html", {"card": card, "arm": arm}, headers=_CACHE_1H
+        )
 
     work_dir = Path(config["work_dir"])
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -229,7 +288,14 @@ async def audit(request: Request, url: str = Query(...)):
     card = build_scorecard(ref["slug"], lang, results)
     _log_event(request, endpoint="audit", url=url, slug=ref["slug"], outcome="success",
                cache_hit=False, duration_ms=_elapsed_ms(started_at), error=None)
-    return templates.TemplateResponse(request, "audit/_scorecard.html", {"card": card}, headers=_CACHE_1H)
+    # Cloudflare edge-caches this endpoint for an hour, so a hit there never reaches this
+    # process and is never counted. The arm is a hash of the slug precisely so that the cached
+    # page is the same arm every time; the undercount is of views, not a mixing of arms. The
+    # live path readers actually use is /audit/stream below, which is never edge-cached.
+    arm = _serving(request, ref["slug"])
+    return templates.TemplateResponse(
+        request, "audit/_scorecard.html", {"card": card, "arm": arm}, headers=_CACHE_1H
+    )
 
 
 @router.get("/audit/stream")
@@ -268,7 +334,10 @@ async def audit_stream(request: Request, url: str = Query(...)) -> StreamingResp
             card = build_scorecard(ref["slug"], lang, results)
             _log_event(request, endpoint="audit_stream", url=url, slug=ref["slug"], outcome="success",
                        cache_hit=True, duration_ms=_elapsed_ms(started_at), error=None)
-            yield _sse("done", _render("audit/_scorecard.html", {"request": request, "card": card}))
+            arm = _serving(request, ref["slug"])
+            yield _sse("done", _render(
+                "audit/_scorecard.html", {"request": request, "card": card, "arm": arm}
+            ))
             return
 
         work_dir = Path(config["work_dir"])
@@ -300,7 +369,12 @@ async def audit_stream(request: Request, url: str = Query(...)) -> StreamingResp
 
             _log_event(request, endpoint="audit_stream", url=url, slug=ref["slug"], outcome="success",
                        cache_hit=False, duration_ms=_elapsed_ms(started_at), error=None)
-            yield _sse("done", _render("audit/_scorecard.html", {"request": request, "card": card}))
+            # Served here and not on connection, because a clone that failed served no result
+            # and a reader who saw an error was shown no notice in either arm.
+            arm = _serving(request, ref["slug"])
+            yield _sse("done", _render(
+                "audit/_scorecard.html", {"request": request, "card": card, "arm": arm}
+            ))
         except AuditError as error:
             _log_event(request, endpoint="audit_stream", url=url, slug=ref["slug"], outcome="error",
                        cache_hit=False, duration_ms=_elapsed_ms(started_at), error=str(error))
@@ -310,3 +384,60 @@ async def audit_stream(request: Request, url: str = Query(...)) -> StreamingResp
 
     headers = {"Cache-Control": "no-store", "X-Accel-Buffering": "no"}
     return StreamingResponse(gen(), media_type="text/event-stream", headers=headers)
+
+
+@router.get("/donors", response_class=HTMLResponse)
+async def donors(request: Request):
+    """Everyone who agreed to be named, read from app/donors.md on every request so adding a
+    name is a one-line edit and a deploy, with no cache to clear."""
+    return templates.TemplateResponse(
+        request, "donors.html", {"donors": load_donors()}, headers=_CACHE_1H
+    )
+
+
+@router.get("/standards", response_class=HTMLResponse)
+async def standards(request: Request):
+    """Where the Slop Audit stands against ISO/IEC 5055 and ISO/IEC 42001. Every word is a
+    section of app/copy.md, so the page takes no context: the template reads `copy`, which the
+    module already puts in the Jinja globals."""
+    return templates.TemplateResponse(request, "standards.html", {}, headers=_CACHE_1H)
+
+
+@router.post("/m")
+async def beacon(request: Request, arm: str = Query(...), event: str = Query(...)) -> Response:
+    """The page reporting something this server cannot see: a click on the direct donation link,
+    a reader still present at the dwell mark, or a second audit run from the same page.
+
+    Takes nothing but the arm and the event word, keeps nothing but one integer per day, and
+    answers 204 whatever happens, so a reader never sees a failure caused by a counter."""
+    if request.app.state.config["counts_db"] is None:
+        return Response(status_code=204)
+    if _over_limit(request, request.app.state.beacon_state):
+        return Response(status_code=204)
+    if experiment.is_arm(arm) and event in _BEACON_EVENTS:
+        _count(request, arm, event)
+    return Response(status_code=204)
+
+
+@router.get("/m/summary")
+async def summary(request: Request, token: str = Query("")) -> JSONResponse:
+    """The weekly numbers: views, clicks, dwell and second audits per arm, and the same per day.
+    Aggregate integers only, which is all the database holds.
+
+    GUARDED BY A SHARED TOKEN, AND REFUSES EVERY CALLER WHEN NO TOKEN IS SET. An unset secret
+    that opens a door is the failure this shape exists to prevent."""
+    config = request.app.state.config
+    expected = config["summary_token"]
+    if expected is None or not token or token != expected:
+        return JSONResponse({"error": "not available"}, status_code=404, headers=_NO_CACHE)
+    db = config["counts_db"]
+    if db is None:
+        return JSONResponse(
+            {"error": "the experiment is not running: no counts database is configured"},
+            status_code=409, headers=_NO_CACHE,
+        )
+    rows = read_counts(db)
+    return JSONResponse(
+        {"arms": experiment.summarize(rows), "days": experiment.by_day(rows)},
+        headers=_NO_CACHE,
+    )

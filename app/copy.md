@@ -206,3 +206,69 @@ What you're looking at
 
 ## explain.body
 The top of the card is the answer: can this code be fully tested, yes, maybe, or no. Below it, each row is one thing we measured, matched to the audit checkboxes (SOC 2, NIST, OWASP, ISO) your reviewers already use.
+
+# --- Donation notice (A/B tested; see app/logic/experiment.py) ---------------
+
+## donate.notice
+Slop Audit is free. If it helped, you can support the Open Honest Research Fund, which pays for independent research into whether AI systems, and the code they write, are honest about what they do. Donate here: [https://secure.anedot.com/fs-charitable-fund/open-honest](https://secure.anedot.com/fs-charitable-fund/open-honest) (fiscally sponsored by FS Charitable Fund). See our donors: [our donors page](/donors).
+
+# --- Donors page ------------------------------------------------------------
+
+## donors.title
+Supporters of the Open Honest Research Fund
+
+## donors.lead
+These people and organizations support independent research into AI honesty. Thank you.
+
+## donors.link
+[https://secure.anedot.com/fs-charitable-fund/open-honest](https://secure.anedot.com/fs-charitable-fund/open-honest)
+
+## donors.empty
+No donors have asked to be named here yet. Donors are listed only with their agreement.
+
+## donors.footer
+Donors
+
+# --- Standards page ---------------------------------------------------------
+# Adam's text, 2026-12-08, transcribed word for word. One section per paragraph, because
+# load_copy collapses every newline in a section to a single space: two paragraphs in one
+# section render as one run-on paragraph.
+#
+# THE THIRD HEADING HE SENT HAS NO TEXT UNDER IT YET. His heading is kept below, word for word,
+# as `standards.42001.position.title`. The page does not render it, because a heading with
+# nothing under it reads as an answer the Foundation has not given, and nobody here can write
+# the Foundation's position for it. Add a `standards.42001.position` section holding that
+# position and the heading appears with it.
+
+## standards.title
+The Slop Audit and the ISO standards
+
+## standards.5055.title
+ISO/IEC 5055
+
+## standards.5055.what
+ISO/IEC 5055, published in 2021, counts occurrences of specified critical weaknesses in source code across four characteristics: security, reliability, performance efficiency, and maintainability. The counting is mechanical and uses static analysis. The security and reliability measures take their weaknesses from the Common Weakness Enumeration, a catalog built from documented incidents, so both have evidence behind them.
+
+## standards.5055.reliability
+ISO/IEC 5055 defines reliability as the degree to which a system performs specified functions under specified conditions for a specified period of time. That definition describes a running system. Redundancy, health checks, capacity, and deployment practice decide most of it. The measure reads source code and never runs the system or its tests. Nobody has shown that the count predicts the behavior in the definition.
+
+## standards.5055.style
+Some of what ISO/IEC 5055 counts is a matter of style. The maintainability measure counts cyclomatic complexity, component size, and duplication, which record what a committee agreed good code looks like rather than how a system performs. The Slop Audit scores measured properties of a codebase and its behavior. No indicator in it scores style. A program built entirely from objects, with no pure functions at all, can pass the audit if the programmer was rigorous enough.
+
+## standards.5055.roadmap
+The Slop Audit's mapping to ISO/IEC 5055 is on the roadmap. It will cover security, reliability, and performance efficiency. It will not cover maintainability.
+
+## standards.5055.suite
+The Slop Audit also runs the repository's own test suite. That is how it measures test determinism and uncovered behavior, which static analysis cannot find on its own.
+
+## standards.42001.title
+ISO/IEC 42001
+
+## standards.42001.body
+ISO/IEC 42001 is the management-system standard for organizations that build or use AI. It asks an organization to show how it governs AI work, not what the resulting code looks like. The Slop Audit measures the code. The two standards answer different questions. An organization that is pursuing 42001 certification can use the audit as evidence for the parts that concern software quality.
+
+## standards.42001.position.title
+The Foundation's position on ISO/IEC 42001
+
+## standards.footer
+ISO standards

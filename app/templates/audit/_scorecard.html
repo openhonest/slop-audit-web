@@ -23,7 +23,12 @@
 </li>
 {% endmacro %}
 
-<article class="card card--{{ card.status }}">
+{# `arm` is the donation-notice experiment's arm for this repository, 'notice' or 'quiet', and is
+   absent on the landing page's example card. Absent means the experiment is not running here, so
+   no notice is rendered and nothing is counted. It is written onto the card rather than into the
+   notice, because the quiet arm has no notice and still has to be able to report that its reader
+   stayed or ran a second audit. #}
+<article class="card card--{{ card.status }}"{% if arm %} data-arm="{{ arm }}"{% endif %}>
   <header class="card__head">
     <div>
       <p class="card__eyebrow">Slop Audit result</p>
@@ -40,6 +45,15 @@
 
   <p class="card__question">{{ card.question }}</p>
   {% if card.grade %}<p class="grade__rubric">{{ copy['grade.rubric'] | safe }}</p>{% endif %}
+
+  {# The donation notice sits here, directly below the score and its rubric and above the
+     verdict, so a reader meets it having already seen their result. It is a paragraph of the
+     page's own text in the page's own font: no dialog, no banner, no overlay, nothing deferred,
+     and nothing that can cover the score. The score renders identically in both arms, and the
+     only difference between the two pages is the presence of this paragraph. #}
+  {% if arm == 'notice' %}
+  <p class="donate">{{ copy['donate.notice'] | safe }}</p>
+  {% endif %}
 
   {% if card.status == 'na' %}
   <div class="verdict verdict--na">

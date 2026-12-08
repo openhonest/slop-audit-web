@@ -24,6 +24,8 @@ class AppConfig(TypedDict):
     work_dir_max_age_seconds: float
     work_dir_sweep_interval_seconds: float
     audit_log_dir: str | None
+    counts_db: str | None
+    summary_token: str | None
 
 
 def load_config() -> AppConfig:
@@ -49,4 +51,13 @@ def load_config() -> AppConfig:
         # None rather than a path on the ephemeral root: writing there would
         # look like permanent logging while losing everything on restart.
         "audit_log_dir": os.environ.get("AUDIT_LOG_DIR") or None,
+        # The donation-notice experiment runs only when it has somewhere to keep its counters.
+        # None means it is not running: no arm is assigned and no notice is rendered, which is
+        # the state this app shipped in before the experiment existed. A half-configured
+        # experiment that showed the notice and counted nothing would produce a donation number
+        # with no denominator.
+        "counts_db": os.environ.get("COUNTS_DB") or None,
+        # Guards the aggregate summary endpoint. None means the endpoint refuses every caller,
+        # rather than publishing the numbers because a variable was forgotten.
+        "summary_token": os.environ.get("SUMMARY_TOKEN") or None,
     }

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ copy['standards.title'] }}{% endblock %}
+{% block content %}
+<section class="standards">
+  <h1 class="standards__title">{{ copy['standards.title'] }}</h1>
+
+  <h2 class="standards__heading">{{ copy['standards.5055.title'] }}</h2>
+  <p>{{ copy['standards.5055.what'] | safe }}</p>
+  <p>{{ copy['standards.5055.reliability'] | safe }}</p>
+  <p>{{ copy['standards.5055.style'] | safe }}</p>
+  <p>{{ copy['standards.5055.roadmap'] | safe }}</p>
+  <p>{{ copy['standards.5055.suite'] | safe }}</p>
+
+  <h2 class="standards__heading">{{ copy['standards.42001.title'] }}</h2>
+  <p>{{ copy['standards.42001.body'] | safe }}</p>
+
+  {# THE FOUNDATION'S POSITION ON 42001 IS NOT WRITTEN YET. Adam sent that heading with no text
+     under it on 2026-12-08. A heading with nothing under it reads as a position the Foundation
+     has taken and will not state, which is worse on this page than on any other: the page's
+     subject is standards that measure things nobody has shown they measure. So the heading
+     appears only once `standards.42001.position` exists in copy.md. #}
+  {% if copy.get('standards.42001.position') %}
+  <h2 class="standards__heading">{{ copy['standards.42001.position.title'] }}</h2>
+  <p>{{ copy['standards.42001.position'] | safe }}</p>
+  {% endif %}
+</section>
+{% endblock %}

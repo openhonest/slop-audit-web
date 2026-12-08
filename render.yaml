@@ -15,6 +15,14 @@ services:
     startCommand: "uv run uvicorn app.main:app --host 0.0.0.0 --port $PORT"
     healthCheckPath: /health
     autoDeploy: true
+    # The donation-notice experiment's counters have to outlive every deploy, so they need a
+    # disk. A disk pins the service to one instance, which this plan already is. The file holds
+    # one integer per (UTC day, arm, event) and nothing about anybody, so 1 GB is four weeks of
+    # counters many times over.
+    disk:
+      name: experiment-counts
+      mountPath: /var/data
+      sizeGB: 1
     envVars:
       - key: PYTHON_VERSION
         value: "3.13"
@@ -29,4 +37,13 @@ services:
       # Read-only GitHub token: lifts the pre-clone size check from 60 to 5000
       # API calls/hour. Set in the dashboard, never commit it.
       - key: GITHUB_TOKEN
+        sync: false
+      # The donation-notice experiment runs only while this names a writable path. Unset it and
+      # the notice disappears from every page and nothing is counted, which is how the test is
+      # stopped: one variable, no deploy of changed code.
+      - key: COUNTS_DB
+        value: "/var/data/counts.sqlite3"
+      # Guards GET /m/summary, which returns the aggregate counts. Set in the dashboard, never
+      # commit it. While it is unset that endpoint answers 404 to everybody.
+      - key: SUMMARY_TOKEN
         sync: false

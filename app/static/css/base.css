@@ -373,3 +373,28 @@ body {
   html { font-size: 112.5%; }
   :root { --content-max: 1024px; }
 }
+
+/* --- Donation notice (A/B tested) and donors page -------------------------------------------
+   Deliberately almost unstyled. The brief asks for plain text in the page's own font, with no
+   pop-up, banner or modal, and nothing that delays or covers the score. So this inherits the
+   body font and takes one dim colour and one hairline rule above it, which separates it from
+   the score without announcing itself. No background fill, no box, no icon, no animation. */
+.donate { font-size: 0.85rem; color: var(--text-dim); line-height: 1.55;
+          margin: 0 0 1.1rem; padding-top: 0.9rem; border-top: 1px solid var(--border); }
+.donate a { color: var(--accent); }
+
+.donors { max-width: var(--content-max); margin: 0 auto; padding: 2.5rem 1.75rem 1rem; }
+.donors__title { font-size: 1.6rem; line-height: 1.25; margin: 0 0 0.9rem; }
+.donors__lead { font-size: 1.05rem; margin: 0 0 0.6rem; }
+.donors__link { margin: 0 0 1.8rem; }
+.donors__link a { color: var(--accent); }
+.donors__list { list-style: none; padding: 0; margin: 0; }
+.donor { padding: 0.45rem 0; border-bottom: 1px solid var(--border); }
+.donors__empty { color: var(--text-muted); }
+
+/* The standards page: prose and nothing else. Same column width and padding as the donors page,
+   so the site's two secondary pages sit in one measure rather than each choosing its own. */
+.standards { max-width: var(--content-max); margin: 0 auto; padding: 2.5rem 1.75rem 1rem; }
+.standards__title { font-size: 1.6rem; line-height: 1.25; margin: 0 0 1.4rem; }
+.standards__heading { font-size: 1.15rem; line-height: 1.3; margin: 2rem 0 0.7rem; }
+.standards p { font-size: 1rem; line-height: 1.65; margin: 0 0 1rem; color: var(--text-dim); }

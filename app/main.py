@@ -1,8 +1,14 @@
 """
 FastAPI entry point for the hosted Slop Audit.
 
-Stateless: no database, no auth. Lifespan loads config once and stashes it on
-app.state.config; every handler reads config from there, no hidden env reads.
+No auth and nothing stored about anybody. Lifespan loads config once and stashes
+it on app.state.config; every handler reads config from there, no hidden env reads.
+
+It did say "stateless: no database" until 2026-12-07, when the donation-notice
+experiment added one. That database holds one integer per (UTC day, arm, event)
+and nothing else: no address, no user agent, no repository, no identifier, and no
+row that is about a visit. It is configured by COUNTS_DB, and when that is unset
+there is no database and no experiment.
 """
 
 from __future__ import annotations
@@ -54,6 +60,9 @@ async def lifespan(app: FastAPI):
         logger.info("startup sweep removed %d orphaned work dirs: %s", len(removed), removed)
     sweep_task = asyncio.create_task(_sweep_loop(app))
 
+    # The experiment's beacons get their own per-client history, so reporting that a result was
+    # read never spends the budget for running the next audit.
+    app.state.beacon_state = {}
     yield
 
     sweep_task.cancel()

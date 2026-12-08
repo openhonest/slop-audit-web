@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ copy['donors.title'] }}{% endblock %}
+{% block content %}
+<section class="donors">
+  <h1 class="donors__title">{{ copy['donors.title'] }}</h1>
+  <p class="donors__lead">{{ copy['donors.lead'] }}</p>
+  <p class="donors__link">{{ copy['donors.link'] | safe }}</p>
+
+  {# An empty list says so in words. A page that printed an empty list, or a placeholder name,
+     would read as a claim about who supports the fund. Names come from app/donors.md and from
+     nowhere else, and a name is there only because that donor agreed to be named. #}
+  {% if donors %}
+  <ul class="donors__list">
+    {% for name in donors %}<li class="donor">{{ name }}</li>{% endfor %}
+  </ul>
+  {% else %}
+  <p class="donors__empty">{{ copy['donors.empty'] }}</p>
+  {% endif %}
+</section>
+{% endblock %}
