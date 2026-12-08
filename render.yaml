@@ -15,13 +15,19 @@ services:
     startCommand: "uv run uvicorn app.main:app --host 0.0.0.0 --port $PORT"
     healthCheckPath: /health
     autoDeploy: true
-    # The donation-notice experiment's counters have to outlive every deploy, so they need a
-    # disk. A disk pins the service to one instance, which this plan already is. The file holds
-    # one integer per (UTC day, arm, event) and nothing about anybody, so 1 GB is four weeks of
-    # counters many times over.
+    # THIS IS THE DISK THE SERVICE ALREADY HAS, written down rather than asked for. The running
+    # service mounts a 1 GB disk named "disk" at /data and AUDIT_LOG_DIR already points into it.
+    # This file asked for a second disk named experiment-counts at /var/data until 2026-12-08,
+    # which no deploy ever created: this service is not blueprint-synced, so the file was a
+    # description of a machine that does not exist, and the counters would have been written to
+    # the ephemeral root and lost on every restart.
+    #
+    # The counters have to outlive every deploy, which is the whole reason for a disk. A disk
+    # pins the service to one instance, which this plan already is. The file holds one integer
+    # per (UTC day, arm, event) and nothing about anybody, so 1 GB is many times four weeks.
     disk:
-      name: experiment-counts
-      mountPath: /var/data
+      name: disk
+      mountPath: /data
       sizeGB: 1
     envVars:
       - key: PYTHON_VERSION
@@ -42,7 +48,7 @@ services:
       # the notice disappears from every page and nothing is counted, which is how the test is
       # stopped: one variable, no deploy of changed code.
       - key: COUNTS_DB
-        value: "/var/data/counts.sqlite3"
+        value: "/data/counts.sqlite3"
       # Guards GET /m/summary, which returns the aggregate counts. Set in the dashboard, never
       # commit it. While it is unset that endpoint answers 404 to everybody.
       - key: SUMMARY_TOKEN
